@@ -23,6 +23,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import br.com.calisteniaqueimacalorias.data.health.HealthConnectManager
 import br.com.calisteniaqueimacalorias.data.repository.CalisteniaRepository
 import br.com.calisteniaqueimacalorias.ui.screens.CircuitDetailScreen
 import br.com.calisteniaqueimacalorias.ui.screens.CustomWorkoutScreen
@@ -51,7 +52,8 @@ private enum class BottomTab(
 fun AppNavigation(
     mainViewModel: MainViewModel,
     repository: CalisteniaRepository,
-    feedbackManager: WorkoutFeedbackManager
+    feedbackManager: WorkoutFeedbackManager,
+    healthConnectManager: HealthConnectManager
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -174,7 +176,8 @@ fun AppNavigation(
                     factory = WorkoutPlayerViewModel.factory(
                         circuitId = circuitId,
                         repository = repository,
-                        feedbackManager = feedbackManager
+                        feedbackManager = feedbackManager,
+                        healthConnectManager = healthConnectManager
                     )
                 )
                 WorkoutPlayerScreen(

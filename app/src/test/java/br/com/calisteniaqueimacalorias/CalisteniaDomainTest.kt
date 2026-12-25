@@ -2,6 +2,7 @@ package br.com.calisteniaqueimacalorias
 
 import br.com.calisteniaqueimacalorias.data.catalog.CircuitCatalog
 import br.com.calisteniaqueimacalorias.data.catalog.ExerciseCatalog
+import br.com.calisteniaqueimacalorias.data.health.HealthConnectManager
 import br.com.calisteniaqueimacalorias.data.repository.CalisteniaRepository
 import br.com.calisteniaqueimacalorias.domain.CalorieCalculator
 import br.com.calisteniaqueimacalorias.domain.model.CircuitExerciseItem
@@ -100,5 +101,14 @@ class CalisteniaDomainTest {
         val raw = CalisteniaRepository.serializeItems(items)
         val restored = CalisteniaRepository.deserializeItems(raw)
         assertEquals(items, restored)
+    }
+
+    @Test
+    fun healthConnectPermissionsContainExerciseCaloriesAndWeight() {
+        assertEquals(2, HealthConnectManager.WRITE_PERMISSIONS.size)
+        assertEquals(3, HealthConnectManager.ALL_PERMISSIONS.size)
+        assertTrue(HealthConnectManager.ALL_PERMISSIONS.contains("android.permission.health.WRITE_EXERCISE"))
+        assertTrue(HealthConnectManager.ALL_PERMISSIONS.contains("android.permission.health.WRITE_TOTAL_CALORIES_BURNED"))
+        assertTrue(HealthConnectManager.ALL_PERMISSIONS.contains("android.permission.health.READ_WEIGHT"))
     }
 }

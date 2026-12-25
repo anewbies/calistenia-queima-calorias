@@ -68,6 +68,7 @@ import br.com.calisteniaqueimacalorias.ui.components.HealthDisclaimerCard
 import br.com.calisteniaqueimacalorias.ui.theme.PrepareAmber
 import br.com.calisteniaqueimacalorias.ui.theme.RestGreen
 import br.com.calisteniaqueimacalorias.ui.theme.WorkRedOrange
+import br.com.calisteniaqueimacalorias.ui.viewmodel.HealthSyncState
 import br.com.calisteniaqueimacalorias.ui.viewmodel.PlayerPhase
 import br.com.calisteniaqueimacalorias.ui.viewmodel.WorkoutPlayerUiState
 import br.com.calisteniaqueimacalorias.ui.viewmodel.WorkoutPlayerViewModel
@@ -565,6 +566,44 @@ private fun WorkoutSummaryScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
+
+            if (state.healthSyncState != HealthSyncState.IDLE) {
+                Spacer(modifier = Modifier.height(10.dp))
+                val isSynced = state.healthSyncState == HealthSyncState.SYNCED
+                val pillBg = if (isSynced) {
+                    RestGreen.copy(alpha = 0.14f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                }
+                val pillText = when (state.healthSyncState) {
+                    HealthSyncState.SYNCING -> "Sincronizando com Health Connect..."
+                    HealthSyncState.SYNCED -> "Sincronizado com Health Connect (Google Fit)"
+                    HealthSyncState.FAILED -> "Salvo localmente • Verifique permissões no Health Connect"
+                    HealthSyncState.IDLE -> ""
+                }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = pillBg
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = if (isSynced) RestGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = pillText,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (isSynced) RestGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
 
             if (state.completedExerciseNames.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(16.dp))

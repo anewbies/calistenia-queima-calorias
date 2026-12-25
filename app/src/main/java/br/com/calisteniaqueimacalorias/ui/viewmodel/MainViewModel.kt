@@ -3,6 +3,8 @@ package br.com.calisteniaqueimacalorias.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import br.com.calisteniaqueimacalorias.data.health.HealthConnectManager
+import br.com.calisteniaqueimacalorias.data.health.HealthConnectStatus
 import br.com.calisteniaqueimacalorias.data.repository.CalisteniaRepository
 import br.com.calisteniaqueimacalorias.domain.CalorieCalculator
 import br.com.calisteniaqueimacalorias.domain.model.CircuitExerciseItem
@@ -18,6 +20,7 @@ import br.com.calisteniaqueimacalorias.domain.model.WorkoutSession
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -35,7 +38,8 @@ data class ExerciseFilterState(
 )
 
 class MainViewModel(
-    val repository: CalisteniaRepository
+    val repository: CalisteniaRepository,
+    val healthConnectManager: HealthConnectManager
 ) : ViewModel() {
 
     val allExercises: List<Exercise> = repository.allExercises
@@ -62,6 +66,9 @@ class MainViewModel(
             HistoryStats(0.0, 0.0, 0, 0)
         )
 
+    private val _healthConnectStatus = MutableStateFlow(HealthConnectStatus())
+    val healthConnectStatus: StateFlow<HealthConnectStatus> = _healthConnectStatus.asStateFlow()
+
     private val _filterState = MutableStateFlow(ExerciseFilterState())
     val filterState: StateFlow<ExerciseFilterState> = _filterState
 
@@ -82,6 +89,73 @@ class MainViewModel(
             matchQuery && matchCat && matchLevel && matchImpact && matchFav
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), allExercises)
+
+    init {
+        refreshHealthConnectStatus()
+    }
+
+    fun refreshHealthConnectStatus() {
+        viewModelScope.launch {
+            _healthConnectStatus.value = healthConnectManager.getStatus()
+        }
+    }
+
+    fun onHealthConnectPermissionsResult(granted: Set<String>) {
+        viewModelScope.launch {
+            val status = healthConnectManager.getStatus()
+            _healthConnectStatus.value = status
+            if (status.hasWritePermissions) {
+                repository.setHealthConnectSyncEnabled(true)
+            }
+        }
+    }
+
+    fun updateHealthConnectSyncEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setHealthConnectSyncEnabled(enabled)
+        }
+    }
+
+    fun importWeightFromHealthConnect(onResult: (String) -> Unit) {
+        viewModelScope.launch {
+            val result = healthConnectManager.readLatestWeightKg()
+            result.onSuccess { weightKg ->
+                if (weightKg != null && weightKg in 25.0..300.0) {
+                    repository.setWeightKg(weightKg)
+                    onResult("Peso importado do Health Connect: ${String.format("%.1f", weightKg)} kg")
+                } else {
+                    onResult("Nenhum peso corporal encontrado no Health Connect.")
+                }
+            }.onFailure { err ->
+                onResult(err.message ?: "Não foi possível ler o peso do Health Connect.")
+            }
+        }
+    }
+
+    fun syncHistorySessionToHealthConnect(
+        session: WorkoutSession,
+        onResult: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            val endMillis = session.timestampMillis
+            val startMillis = (endMillis - session.durationSeconds * 1000L)
+                .coerceAtMost(endMillis - 1000L)
+
+            val result = healthConnectManager.writeWorkoutSession(
+                circuitName = session.circuitName,
+                startTimeMillis = startMillis,
+                endTimeMillis = endMillis,
+                estimatedKcal = session.estimatedKcal,
+                exercisesCompleted = session.exercisesCompleted
+            )
+            result.onSuccess {
+                repository.markSessionSyncedToHealthConnect(session.id)
+                onResult("Treino sincronizado com o Health Connect!")
+            }.onFailure { err ->
+                onResult(err.message ?: "Erro ao sincronizar com o Health Connect.")
+            }
+        }
+    }
 
     fun updateSearchQuery(query: String) {
         _filterState.value = _filterState.value.copy(query = query)
@@ -204,11 +278,14 @@ class MainViewModel(
     }
 
     companion object {
-        fun factory(repository: CalisteniaRepository): ViewModelProvider.Factory =
+        fun factory(
+            repository: CalisteniaRepository,
+            healthConnectManager: HealthConnectManager
+        ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return MainViewModel(repository) as T
+                    return MainViewModel(repository, healthConnectManager) as T
                 }
             }
     }

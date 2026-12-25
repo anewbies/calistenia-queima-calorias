@@ -20,7 +20,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val mainViewModel: MainViewModel = viewModel(
-                factory = MainViewModel.factory(app.repository)
+                factory = MainViewModel.factory(
+                    repository = app.repository,
+                    healthConnectManager = app.healthConnectManager
+                )
             )
             val settings by mainViewModel.settings.collectAsState()
 
@@ -28,7 +31,8 @@ class MainActivity : ComponentActivity() {
                 AppNavigation(
                     mainViewModel = mainViewModel,
                     repository = app.repository,
-                    feedbackManager = app.feedbackManager
+                    feedbackManager = app.feedbackManager,
+                    healthConnectManager = app.healthConnectManager
                 )
             }
         }

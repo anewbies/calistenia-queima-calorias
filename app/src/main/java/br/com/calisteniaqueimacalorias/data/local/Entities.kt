@@ -17,7 +17,8 @@ data class WorkoutHistoryEntity(
     val estimatedKcal: Double,
     val exercisesCompleted: Int,
     val weightUsedKg: Double,
-    val usedDefaultWeight: Boolean
+    val usedDefaultWeight: Boolean,
+    val syncedToHealthConnect: Boolean = false
 )
 
 /**

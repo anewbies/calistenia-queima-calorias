@@ -24,6 +24,7 @@ class UserPreferencesRepository(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         val VIBRATION_ENABLED = booleanPreferencesKey("vibration_enabled")
+        val HEALTH_CONNECT_SYNC_ENABLED = booleanPreferencesKey("health_connect_sync_enabled")
     }
 
     val settingsFlow: Flow<UserSettings> = context.userPreferencesDataStore.data.map { prefs ->
@@ -34,7 +35,8 @@ class UserPreferencesRepository(private val context: Context) {
             weightKg = weight,
             themeMode = themeMode,
             soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
-            vibrationEnabled = prefs[Keys.VIBRATION_ENABLED] ?: true
+            vibrationEnabled = prefs[Keys.VIBRATION_ENABLED] ?: true,
+            healthConnectSyncEnabled = prefs[Keys.HEALTH_CONNECT_SYNC_ENABLED] ?: false
         )
     }
 
@@ -63,6 +65,12 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setVibrationEnabled(enabled: Boolean) {
         context.userPreferencesDataStore.edit { prefs ->
             prefs[Keys.VIBRATION_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setHealthConnectSyncEnabled(enabled: Boolean) {
+        context.userPreferencesDataStore.edit { prefs ->
+            prefs[Keys.HEALTH_CONNECT_SYNC_ENABLED] = enabled
         }
     }
 }

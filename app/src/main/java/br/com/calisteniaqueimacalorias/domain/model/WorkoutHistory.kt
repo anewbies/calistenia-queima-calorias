@@ -8,7 +8,8 @@ data class WorkoutSession(
     val estimatedKcal: Double,
     val exercisesCompleted: Int,
     val weightUsedKg: Double,
-    val usedDefaultWeight: Boolean
+    val usedDefaultWeight: Boolean,
+    val syncedToHealthConnect: Boolean = false
 )
 
 data class HistoryStats(
@@ -28,7 +29,8 @@ data class UserSettings(
     val weightKg: Double? = null,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val soundEnabled: Boolean = true,
-    val vibrationEnabled: Boolean = true
+    val vibrationEnabled: Boolean = true,
+    val healthConnectSyncEnabled: Boolean = false
 ) {
     val effectiveWeightKg: Double
         get() = weightKg ?: DEFAULT_WEIGHT_KG

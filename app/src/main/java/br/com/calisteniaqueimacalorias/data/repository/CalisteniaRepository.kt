@@ -44,7 +44,8 @@ class CalisteniaRepository(
                     estimatedKcal = entity.estimatedKcal,
                     exercisesCompleted = entity.exercisesCompleted,
                     weightUsedKg = entity.weightUsedKg,
-                    usedDefaultWeight = entity.usedDefaultWeight
+                    usedDefaultWeight = entity.usedDefaultWeight,
+                    syncedToHealthConnect = entity.syncedToHealthConnect
                 )
             }
         }
@@ -71,9 +72,14 @@ class CalisteniaRepository(
                 estimatedKcal = session.estimatedKcal,
                 exercisesCompleted = session.exercisesCompleted,
                 weightUsedKg = session.weightUsedKg,
-                usedDefaultWeight = session.usedDefaultWeight
+                usedDefaultWeight = session.usedDefaultWeight,
+                syncedToHealthConnect = session.syncedToHealthConnect
             )
         )
+    }
+
+    suspend fun markSessionSyncedToHealthConnect(id: Long) {
+        database.workoutHistoryDao().markSyncedToHealthConnect(id)
     }
 
     suspend fun deleteHistorySession(id: Long) {
@@ -126,6 +132,8 @@ class CalisteniaRepository(
     suspend fun setThemeMode(mode: ThemeMode) = preferences.setThemeMode(mode)
     suspend fun setSoundEnabled(enabled: Boolean) = preferences.setSoundEnabled(enabled)
     suspend fun setVibrationEnabled(enabled: Boolean) = preferences.setVibrationEnabled(enabled)
+    suspend fun setHealthConnectSyncEnabled(enabled: Boolean) =
+        preferences.setHealthConnectSyncEnabled(enabled)
 
     companion object {
         const val CUSTOM_PREFIX = "custom_"

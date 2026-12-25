@@ -30,6 +30,9 @@ interface WorkoutHistoryDao {
     @Insert
     suspend fun insert(entity: WorkoutHistoryEntity): Long
 
+    @Query("UPDATE workout_history SET syncedToHealthConnect = 1 WHERE id = :id")
+    suspend fun markSyncedToHealthConnect(id: Long)
+
     @Query("DELETE FROM workout_history WHERE id = :id")
     suspend fun deleteById(id: Long)
 

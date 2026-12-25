@@ -3,6 +3,7 @@ package br.com.calisteniaqueimacalorias.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import br.com.calisteniaqueimacalorias.data.health.HealthConnectManager
 import br.com.calisteniaqueimacalorias.data.repository.CalisteniaRepository
 import br.com.calisteniaqueimacalorias.domain.CalorieCalculator
 import br.com.calisteniaqueimacalorias.domain.model.Exercise
@@ -28,6 +29,13 @@ enum class PlayerPhase {
     ERROR
 }
 
+enum class HealthSyncState {
+    IDLE,
+    SYNCING,
+    SYNCED,
+    FAILED
+}
+
 data class WorkoutPlayerUiState(
     val phase: PlayerPhase = PlayerPhase.LOADING,
     val circuitName: String = "",
@@ -45,13 +53,15 @@ data class WorkoutPlayerUiState(
     val completedExerciseNames: List<String> = emptyList(),
     val weightUsedKg: Double = UserSettings.DEFAULT_WEIGHT_KG,
     val usedDefaultWeight: Boolean = true,
-    val savedToHistory: Boolean = false
+    val savedToHistory: Boolean = false,
+    val healthSyncState: HealthSyncState = HealthSyncState.IDLE
 )
 
 class WorkoutPlayerViewModel(
     private val circuitId: String,
     private val repository: CalisteniaRepository,
-    private val feedbackManager: WorkoutFeedbackManager
+    private val feedbackManager: WorkoutFeedbackManager,
+    private val healthConnectManager: HealthConnectManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WorkoutPlayerUiState())
@@ -110,7 +120,6 @@ class WorkoutPlayerViewModel(
                     break
                 }
 
-                // Acumula tempo e calorias a cada segundo de trabalho ou descanso
                 val nextElapsed = if (state.phase == PlayerPhase.WORK || state.phase == PlayerPhase.REST) {
                     state.elapsedActiveSeconds + 1
                 } else {
@@ -181,7 +190,6 @@ class WorkoutPlayerViewModel(
                 )
             }
             PlayerPhase.REST -> {
-                // Volta para refazer o exercício atual
                 startWorkAt(state.currentStepIndex, playTone = true)
             }
             PlayerPhase.WORK -> {
@@ -269,7 +277,6 @@ class WorkoutPlayerViewModel(
         _uiState.value = state.copy(
             phase = PlayerPhase.REST,
             currentStepIndex = currentIndex,
-            // Durante o descanso, já exibimos a demonstração animada do próximo exercício para o usuário se preparar
             currentExercise = nextEx ?: state.currentExercise,
             nextExercise = nextEx,
             nextSetInfo = nextLabel,
@@ -308,18 +315,41 @@ class WorkoutPlayerViewModel(
 
         if (!state.savedToHistory) {
             viewModelScope.launch {
-                repository.saveWorkoutSession(
+                val endMillis = System.currentTimeMillis()
+                val startMillis = (endMillis - finalDuration * 1000L)
+                    .coerceAtMost(endMillis - 1000L)
+
+                val savedRowId = repository.saveWorkoutSession(
                     WorkoutSession(
                         circuitName = state.circuitName,
-                        timestampMillis = System.currentTimeMillis(),
+                        timestampMillis = endMillis,
                         durationSeconds = finalDuration,
                         estimatedKcal = finalKcal,
                         exercisesCompleted = finalCount,
                         weightUsedKg = state.weightUsedKg,
-                        usedDefaultWeight = state.usedDefaultWeight
+                        usedDefaultWeight = state.usedDefaultWeight,
+                        syncedToHealthConnect = false
                     )
                 )
                 _uiState.value = _uiState.value.copy(savedToHistory = true)
+
+                val latestSettings = repository.settingsFlow.first()
+                if (latestSettings.healthConnectSyncEnabled) {
+                    _uiState.value = _uiState.value.copy(healthSyncState = HealthSyncState.SYNCING)
+                    val syncResult = healthConnectManager.writeWorkoutSession(
+                        circuitName = state.circuitName,
+                        startTimeMillis = startMillis,
+                        endTimeMillis = endMillis,
+                        estimatedKcal = finalKcal,
+                        exercisesCompleted = finalCount
+                    )
+                    if (syncResult.isSuccess) {
+                        repository.markSessionSyncedToHealthConnect(savedRowId)
+                        _uiState.value = _uiState.value.copy(healthSyncState = HealthSyncState.SYNCED)
+                    } else {
+                        _uiState.value = _uiState.value.copy(healthSyncState = HealthSyncState.FAILED)
+                    }
+                }
             }
         }
     }
@@ -345,11 +375,17 @@ class WorkoutPlayerViewModel(
         fun factory(
             circuitId: String,
             repository: CalisteniaRepository,
-            feedbackManager: WorkoutFeedbackManager
+            feedbackManager: WorkoutFeedbackManager,
+            healthConnectManager: HealthConnectManager
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return WorkoutPlayerViewModel(circuitId, repository, feedbackManager) as T
+                return WorkoutPlayerViewModel(
+                    circuitId,
+                    repository,
+                    feedbackManager,
+                    healthConnectManager
+                ) as T
             }
         }
     }

@@ -16,23 +16,29 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -42,7 +48,9 @@ import br.com.calisteniaqueimacalorias.domain.CalorieCalculator
 import br.com.calisteniaqueimacalorias.domain.model.WorkoutSession
 import br.com.calisteniaqueimacalorias.ui.components.DefaultWeightNoticeBanner
 import br.com.calisteniaqueimacalorias.ui.components.HealthDisclaimerCard
+import br.com.calisteniaqueimacalorias.ui.theme.RestGreen
 import br.com.calisteniaqueimacalorias.ui.viewmodel.MainViewModel
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -61,6 +69,9 @@ fun HistoryScreen(
     val history by viewModel.history.collectAsState()
     val stats by viewModel.historyStats.collectAsState()
     val settings by viewModel.settings.collectAsState()
+    val hcStatus by viewModel.healthConnectStatus.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     Scaffold(
         topBar = {
@@ -72,7 +83,8 @@ fun HistoryScreen(
                     }
                 }
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -81,7 +93,6 @@ fun HistoryScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Grid 2x2 de estatísticas: Kcal hoje, Kcal na semana, Total de treinos, Streak
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -174,6 +185,12 @@ fun HistoryScreen(
                 items(history, key = { it.id }) { session ->
                     HistorySessionItem(
                         session = session,
+                        canManualSync = hcStatus.hasWritePermissions && !session.syncedToHealthConnect,
+                        onManualSync = {
+                            viewModel.syncHistorySessionToHealthConnect(session) { msg ->
+                                scope.launch { snackbarHostState.showSnackbar(msg) }
+                            }
+                        },
                         onDelete = { viewModel.deleteHistorySession(session.id) }
                     )
                 }
@@ -225,6 +242,8 @@ private fun HistoryStatCard(
 @Composable
 private fun HistorySessionItem(
     session: WorkoutSession,
+    canManualSync: Boolean,
+    onManualSync: () -> Unit,
     onDelete: () -> Unit
 ) {
     val formattedDate = Instant.ofEpochMilli(session.timestampMillis)
@@ -255,7 +274,10 @@ private fun HistorySessionItem(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
                         text = CalorieCalculator.formatDuration(session.durationSeconds),
                         style = MaterialTheme.typography.labelLarge
@@ -272,8 +294,34 @@ private fun HistorySessionItem(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                if (session.syncedToHealthConnect) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = RestGreen,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Sincronizado com Health Connect",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = RestGreen
+                        )
+                    }
+                }
             }
             Spacer(modifier = Modifier.width(6.dp))
+            if (canManualSync) {
+                IconButton(onClick = onManualSync) {
+                    Icon(
+                        imageVector = Icons.Filled.Sync,
+                        contentDescription = "Enviar este treino ao Health Connect",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
             IconButton(onClick = onDelete) {
                 Icon(
                     imageVector = Icons.Filled.DeleteOutline,

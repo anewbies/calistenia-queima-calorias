@@ -4,7 +4,8 @@ Aplicativo Android nativo em **Kotlin + Jetpack Compose** para treino de caliste
 
 - **100% em português do Brasil (pt-BR)**
 - **100% offline**: sem permissão de internet, sem conta, sem login, sem servidor e sem anúncios
-- **Persistência local**: Room (favoritos, treinos livres e histórico) + DataStore (peso corporal, tema claro/escuro, som e vibração)
+- **Integração com Health Connect (Google Fit)**: sincronização local no aparelho de sessões de calistenia, calorias estimadas e importação opcional do peso corporal
+- **Persistência local**: Room (favoritos, treinos livres e histórico) + DataStore (peso corporal, tema claro/escuro, som, vibração e sincronização)
 
 ---
 
@@ -41,12 +42,16 @@ O **Player Guiado** conta com:
 - Apito sonoro (`ToneGenerator`) e vibração tátil na contagem 3-2-1 e na troca de fase
 - Demonstração animada de 3s do exercício atual e visualização constante do próximo exercício
 - Botões grandes de **Voltar etapa**, **Pausar/Retomar** e **Pular etapa**
-- Tela final com resumo (tempo total, kcal estimadas, exercícios concluídos) salvo automaticamente no histórico
+- Tela final com resumo (tempo total, kcal estimadas, exercícios concluídos) salvo automaticamente no histórico e sincronizado com o Health Connect (quando ativado)
 
-### 4. Treino Livre, Peso Corporal e Histórico
+### 4. Treino Livre, Peso Corporal, Histórico e Health Connect / Google Fit
 - **Treino Livre**: escolha exercícios da biblioteca, defina séries, tempo de trabalho e descanso por exercício, salve com nome e execute no mesmo player guiado.
 - **Peso corporal**: calcula `kcal = MET × peso(kg) × horas`. Sem peso informado, utiliza explicitamente **80 kg** como referência e exibe aviso na tela.
-- **Histórico**: registra data, circuito, duração e kcal; exibe kcal do dia, dos últimos 7 dias, total de treinos e sequência de dias seguidos (**streak**).
+- **Histórico**: registra data, circuito, duração e kcal; exibe kcal do dia, dos últimos 7 dias, total de treinos, sequência de dias seguidos (**streak**) e status/botão de sincronização com o Health Connect.
+- **Health Connect / Google Fit**:
+  - Grava automaticamente `ExerciseSessionRecord` (tipo *Calistenia*) e `TotalCaloriesBurnedRecord` ao concluir o treino.
+  - Permite importar o último peso corporal registrado no Health Connect com 1 toque em **Configurações**.
+  - Funciona localmente no dispositivo (sem permissão de internet). Para visualizar no **Google Fit**, basta ativar *"Sincronizar o Fit com o Health Connect"* nas configurações do Google Fit.
 - **Tema Claro / Escuro / Sistema**, layout responsivo, ícones Material 3 e avisos claros de saúde e segurança.
 
 ---
@@ -55,23 +60,25 @@ O **Player Guiado** conta com:
 
 ```text
 app/src/main/java/br/com/calisteniaqueimacalorias/
-├── CalisteniaApp.kt              # Inicialização local (Room, DataStore, FeedbackManager)
-├── MainActivity.kt               # Activity principal com Compose e tema claro/escuro
+├── CalisteniaApp.kt                  # Inicialização local (Room, DataStore, FeedbackManager, HealthConnectManager)
+├── MainActivity.kt                   # Activity principal com Compose e tema claro/escuro
+├── PermissionsRationaleActivity.kt   # Tela de justificativa de privacidade exigida pelo Health Connect
 ├── domain/
-│   ├── CalorieCalculator.kt      # Fórmula MET × peso × horas, referência 80 kg e streak
-│   └── model/                    # Exercise, WorkoutCircuit, WorkoutSession, UserSettings
+│   ├── CalorieCalculator.kt          # Fórmula MET × peso × horas, referência 80 kg e streak
+│   └── model/                        # Exercise, WorkoutCircuit, WorkoutSession, UserSettings
 ├── data/
-│   ├── catalog/                  # ExerciseCatalog (45 exercícios) e CircuitCatalog (7 circuitos)
-│   ├── local/                    # AppDatabase (Room), DAOs, Entities e DataStore
-│   └── repository/               # CalisteniaRepository
+│   ├── catalog/                      # ExerciseCatalog (45 exercícios) e CircuitCatalog (7 circuitos)
+│   ├── health/                       # HealthConnectManager (sessões de calistenia, kcal e leitura de peso)
+│   ├── local/                        # AppDatabase (Room v2 + MIGRATION_1_2), DAOs, Entities e DataStore
+│   └── repository/                   # CalisteniaRepository
 ├── util/
-│   └── WorkoutFeedbackManager.kt # Apito sonoro e vibração nas trocas de fase
+│   └── WorkoutFeedbackManager.kt     # Apito sonoro e vibração nas trocas de fase
 └── ui/
-    ├── theme/                    # Color, Type e Theme (claro/escuro)
-    ├── components/               # ExerciseAnimationCanvas (loop 3s) e banners/badges
-    ├── viewmodel/                # MainViewModel e WorkoutPlayerViewModel
-    ├── screens/                  # Home, CircuitDetail, Library, ExerciseDetail, Custom, Player, History, Settings
-    └── navigation/               # AppNavigation (BottomBar + NavHost)
+    ├── theme/                        # Color, Type e Theme (claro/escuro)
+    ├── components/                   # ExerciseAnimationCanvas (loop 3s) e banners/badges
+    ├── viewmodel/                    # MainViewModel e WorkoutPlayerViewModel
+    ├── screens/                      # Home, CircuitDetail, Library, ExerciseDetail, Custom, Player, History, Settings
+    └── navigation/                   # AppNavigation (BottomBar + NavHost)
 ```
 
 ---
@@ -109,15 +116,17 @@ app/src/main/java/br/com/calisteniaqueimacalorias/
 
 ---
 
-## Como instalar o APK no celular Android
+## Como instalar o APK e ativar o Health Connect / Google Fit
 
-1. Transfira o arquivo `app-release.apk` (ou `app-debug.apk`) para o seu celular via cabo USB, Google Drive, Telegram/WhatsApp ou e-mail.
-2. No celular, abra o app **Arquivos** (ou **Meus Arquivos**) e toque no arquivo `.apk` baixado.
-3. Caso o Android exiba um aviso de segurança ("Por segurança, seu smartphone não tem permissão para instalar apps desconhecidos desta fonte"):
-   - Toque em **Configurações**.
-   - Ative a opção **Permitir desta fonte** (instalação de fontes desconhecidas).
-   - Volte para a tela anterior e toque em **Instalar**.
-4. Aguarde a conclusão e toque em **Abrir** para começar a treinar!
+1. Transfira o arquivo `app-release.apk` (ou `app-debug.apk`) para o celular via cabo USB, Drive ou mensageiro.
+2. Abra o app **Arquivos** no celular e toque no arquivo `.apk`.
+3. Se o Android exibir aviso de fontes desconhecidas:
+   - Toque em **Configurações** → ative **Permitir desta fonte**.
+   - Volte e toque em **Instalar**.
+4. Para sincronizar com o **Google Fit** via **Health Connect**:
+   - No app **Calistenia Queima Calorias**, toque no ícone de engrenagem (**Configurações**) → **Conectar ao Health Connect** e autorize gravar exercícios, calorias e (opcionalmente) ler peso.
+   - No app **Google Fit**, vá em **Perfil → Configurações → Sincronizar o Fit com o Health Connect** e ative a opção.
+   - Em Android 14+, o Health Connect já vem nativo no sistema. Em Android 9–13, o botão no app leva direto para instalar/atualizar o **Conexão Saúde (Health Connect)** na Play Store.
 
 ---
 
@@ -129,6 +138,5 @@ As calorias exibidas são **estimativas** baseadas em valores MET médios e no p
 ## Ideias para evoluir depois
 - Vídeos reais curtos (3–5 s) por exercício, hospedados no próprio APK.
 - Plano semanal automático (ex.: seg/qua/sex força, ter/qui HIIT).
-- Integração com Health Connect para gravar o treino e as calorias.
 - Desafios de 7/14/30 dias com medalhas.
 - Modo sem impacto global para proteger articulações.

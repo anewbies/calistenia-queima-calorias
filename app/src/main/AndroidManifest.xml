@@ -4,6 +4,16 @@
     <!-- Vibração na troca de fase do player guiado (100% offline, sem permissão de internet) -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Permissões locais do Health Connect (sincronização com Health Connect / Google Fit no próprio aparelho) -->
+    <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
+    <uses-permission android:name="android.permission.health.WRITE_TOTAL_CALORIES_BURNED" />
+    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+
+    <!-- Necessário no Android 11-13 para detectar o app Health Connect instalado -->
+    <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+    </queries>
+
     <application
         android:name=".CalisteniaApp"
         android:allowBackup="true"
@@ -12,6 +22,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.CalisteniaQueimaCalorias">
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -21,6 +32,29 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Tela de justificativa de privacidade exigida pelo Health Connect (Android 13 e anteriores) -->
+        <activity
+            android:name=".PermissionsRationaleActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.CalisteniaQueimaCalorias">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+
+        <!-- Alias obrigatório para Android 14+ (API 34+) exibir política de uso no Health Connect -->
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".PermissionsRationaleActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
     </application>
 
 </manifest>
